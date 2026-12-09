@@ -15,10 +15,10 @@ public class AzureService
 
     public AzureService(IConfiguration config)
     {
-        _speechKey = config["Speech:Key"] ?? throw new InvalidOperationException("Не задано Speech:Key");
-        _speechRegion = config["Speech:Region"] ?? throw new InvalidOperationException("Не задано Speech:Region");
-        _translatorKey = config["Translator:Key"] ?? throw new InvalidOperationException("Не задано Translator:Key");
-        _translatorRegion = config["Translator:Region"] ?? throw new InvalidOperationException("Не задано Translator:Region");
+                _speechKey = config["Speech:Key"]?.Trim() ?? throw new InvalidOperationException("Не задано Speech:Key");
+        _speechRegion = config["Speech:Region"]?.Trim() ?? throw new InvalidOperationException("Не задано Speech:Region");
+        _translatorKey = config["Translator:Key"]?.Trim() ?? throw new InvalidOperationException("Не задано Translator:Key");
+        _translatorRegion = config["Translator:Region"]?.Trim() ?? throw new InvalidOperationException("Не задано Translator:Region");
     }
 
     public async Task<string?> SpeechToTextAsync(Stream oggAudio, string locale)

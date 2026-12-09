@@ -9,7 +9,7 @@ using VoiceTranslatorBot;
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
-var token = app.Configuration["Telegram:Token"] ?? throw new InvalidOperationException("Не задано Telegram:Token");
+var token = app.Configuration["Telegram:Token"]?.Trim() ?? throw new InvalidOperationException("Не задано Telegram:Token");
 var bot = new TelegramBotClient(token);
 var azure = new AzureService(app.Configuration);
 var settings = new ConcurrentDictionary<long, UserSettings>();
