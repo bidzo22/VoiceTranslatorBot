@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Collections.Concurrent;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
@@ -183,16 +184,40 @@ await bot.SetMyCommands(
     new BotCommand { Command = "swap", Description = "Поміняти мови місцями" },
     new BotCommand { Command = "settings", Description = "Поточні налаштування" },
 ]);
+var webhookUrl = app.Configuration["Telegram:WebhookUrl"]?.Trim();
+var webhookSecret = app.Configuration["Telegram:WebhookSecret"]?.Trim();
+UpdateType[] allowedUpdates = [UpdateType.Message, UpdateType.CallbackQuery];
 
-bot.StartReceiving(
-    HandleUpdateAsync,
-    HandleErrorAsync,
-    new ReceiverOptions
+if (string.IsNullOrEmpty(webhookUrl))
+{
+    await bot.DeleteWebhook();
+    bot.StartReceiving(
+        HandleUpdateAsync,
+        HandleErrorAsync,
+        new ReceiverOptions { AllowedUpdates = allowedUpdates },
+        app.Lifetime.ApplicationStopping);
+    app.Logger.LogInformation("Режим: polling");
+}
+else
+{
+    await bot.SetWebhook($"{webhookUrl.TrimEnd('/')}/webhook",
+        allowedUpdates: allowedUpdates,
+        secretToken: webhookSecret);
+
+    app.MapPost("/webhook", async (HttpRequest request) =>
     {
-        AllowedUpdates = [UpdateType.Message, UpdateType.CallbackQuery],
-        DropPendingUpdates = true
-    },
-    app.Lifetime.ApplicationStopping);
+        if (!string.IsNullOrEmpty(webhookSecret) &&
+            request.Headers["X-Telegram-Bot-Api-Secret-Token"] != webhookSecret)
+            return Results.Unauthorized();
+
+        var update = await JsonSerializer.DeserializeAsync<Update>(request.Body, JsonBotAPI.Options);
+        if (update is not null)
+            _ = Task.Run(() => HandleUpdateAsync(bot, update, CancellationToken.None));
+
+        return Results.Ok();
+    });
+    app.Logger.LogInformation("Режим: webhook {Url}", webhookUrl);
+}
 
 var me = await bot.GetMe();
 app.Logger.LogInformation("Бот @{Username} запущено", me.Username);
@@ -200,3 +225,5 @@ app.Logger.LogInformation("Бот @{Username} запущено", me.Username);
 app.MapGet("/", () => $"Voice Translator Bot @{me.Username} працює ✅");
 
 app.Run();
+
+
